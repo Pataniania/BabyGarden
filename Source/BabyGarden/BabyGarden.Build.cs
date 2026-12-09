@@ -18,13 +18,17 @@ public class BabyGarden : ModuleRules
 			"StateTreeModule",
 			"GameplayStateTreeModule",
 			"UMG",
-			"Slate"
+			"Slate",
+			"GameplayTags",
+			"DeveloperSettings",
+			"Json",
+			"JsonUtilities"
 		});
 
 		PrivateDependencyModuleNames.AddRange(new string[] { });
-
 		PublicIncludePaths.AddRange(new string[] {
 			"BabyGarden",
+			"BabyGarden/Nursery",
 			"BabyGarden/Variant_Horror",
 			"BabyGarden/Variant_Horror/UI",
 			"BabyGarden/Variant_Shooter",
@@ -32,13 +36,5 @@ public class BabyGarden : ModuleRules
 			"BabyGarden/Variant_Shooter/UI",
 			"BabyGarden/Variant_Shooter/Weapons"
 		});
-
-		// Uncomment if you are using Slate UI
-		// PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore" });
-
-		// Uncomment if you are using online features
-		// PrivateDependencyModuleNames.Add("OnlineSubsystem");
-
-		// To include OnlineSubsystemSteam, add it to the plugins section in your uproject file with the Enabled attribute set to true
 	}
 }
