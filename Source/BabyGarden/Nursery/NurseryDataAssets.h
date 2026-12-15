@@ -161,5 +161,5 @@ public:
 	TArray<TSoftObjectPtr<UNurseryUpgradeDataAsset>> Upgrades;
 
 	UPROPERTY(Config, EditAnywhere, Category = "Economy", meta = (ClampMin = "0"))
-	int32 StartingCurrency = 0;
+	int32 StartingCurrency = 500000000;
 };

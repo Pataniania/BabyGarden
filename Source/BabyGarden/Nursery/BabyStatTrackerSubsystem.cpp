@@ -1,6 +1,7 @@
 // BabyGarden - Nursery system
 #include "Nursery/BabyStatTrackerSubsystem.h"
 #include "Nursery/BabyStatsInterface.h"
+#include "Nursery/NurseryEconomySubsystem.h"
 #include "GameFramework/Actor.h"
 #include "Kismet/GameplayStatics.h"
 
@@ -92,6 +93,25 @@ TArray<AActor*> UBabyStatTrackerSubsystem::GetAllTrackedBabies() const
 	return Result;
 }
 
+float UBabyStatTrackerSubsystem::ReadStat(AActor* Baby, EBabyStatType Stat) const
+{
+	if (Stat != EBabyStatType::Happiness)
+	{
+		return ReadBabyStat(Baby, Stat);
+	}
+
+	const float WeightSum = HungerWeight + SleepinessWeight + CleanlinessWeight;
+	if (!ImplementsBabyStats(Baby) || WeightSum <= KINDA_SMALL_NUMBER)
+	{
+		return 0.f;
+	}
+	const float Weighted =
+		ReadBabyStat(Baby, EBabyStatType::Hunger)      * HungerWeight +
+		ReadBabyStat(Baby, EBabyStatType::Sleepiness)  * SleepinessWeight +
+		ReadBabyStat(Baby, EBabyStatType::Cleanliness) * CleanlinessWeight;
+	return FMath::Clamp(Weighted / WeightSum, 0.f, 100.f);
+}
+
 float UBabyStatTrackerSubsystem::GetOverallHappiness() const
 {
 	return GetAverageStat(EBabyStatType::Happiness);
@@ -105,7 +125,7 @@ float UBabyStatTrackerSubsystem::GetAverageStat(EBabyStatType Stat) const
 	{
 		if (AActor* Baby = Entry.Actor.Get())
 		{
-			Sum += ReadBabyStat(Baby, Stat);
+			Sum += ReadStat(Baby, Stat);
 			++Count;
 		}
 	}
@@ -119,7 +139,7 @@ bool UBabyStatTrackerSubsystem::GetBabyStat(AActor* Baby, EBabyStatType Stat, fl
 		OutValue = 0.f;
 		return false;
 	}
-	OutValue = ReadBabyStat(Baby, Stat);
+	OutValue = ReadStat(Baby, Stat);
 	return true;
 }
 
@@ -166,6 +186,7 @@ void UBabyStatTrackerSubsystem::PollBabies()
 		float Value;
 	};
 	TArray<FPendingUpdate> Pending;
+	TArray<TPair<TWeakObjectPtr<AActor>, EBabyStatType>> Fulfilled;
 
 	for (int32 Index = 0; Index < Tracked.Num();)
 	{
@@ -181,7 +202,29 @@ void UBabyStatTrackerSubsystem::PollBabies()
 		for (int32 StatIndex = 0; StatIndex < StatCount; ++StatIndex)
 		{
 			const EBabyStatType Stat = static_cast<EBabyStatType>(StatIndex);
-			const float Value = ReadBabyStat(Baby, Stat);
+			const float Value = ReadStat(Baby, Stat);
+
+			// Fulfilment bonus: a real need (not Happiness) that was low and has just been restored.
+			if (!bFirstRead && Stat != EBabyStatType::Happiness && FulfilBonus > 0)
+			{
+				const float Previous = Entry.LastValues[StatIndex];
+				const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+				if (Previous < FulfilBelowThreshold
+					&& (Value - Previous) >= FulfilMinIncrease
+					&& (Now - Entry.LastBonusTime[StatIndex]) >= FulfilCooldown)
+				{
+					Entry.LastBonusTime[StatIndex] = Now;
+					if (UGameInstance* GI = GetGameInstance())
+					{
+						if (UNurseryEconomySubsystem* Economy = GI->GetSubsystem<UNurseryEconomySubsystem>())
+						{
+							Economy->AddCurrency(FulfilBonus);
+						}
+					}
+					Fulfilled.Add({ Baby, Stat });
+				}
+			}
+
 			if (bFirstRead || !FMath::IsNearlyEqual(Entry.LastValues[StatIndex], Value, ChangeTolerance))
 			{
 				Entry.LastValues[StatIndex] = Value;
@@ -201,6 +244,14 @@ void UBabyStatTrackerSubsystem::PollBabies()
 		if (AActor* Baby = Update.Baby.Get())
 		{
 			OnAnyBabyStatUpdated.Broadcast(Baby, Update.Stat, Update.Value);
+		}
+	}
+
+	for (const TPair<TWeakObjectPtr<AActor>, EBabyStatType>& Item : Fulfilled)
+	{
+		if (AActor* Baby = Item.Key.Get())
+		{
+			OnNeedFulfilled.Broadcast(Baby, Item.Value, FulfilBonus);
 		}
 	}
 

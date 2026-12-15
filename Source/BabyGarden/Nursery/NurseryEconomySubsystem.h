@@ -207,7 +207,7 @@ private:
 	UBabyStatTrackerSubsystem* GetTracker() const;
 	void NotifyProgressChanged();
 
-	int32 Currency = 0;
+	int32 Currency = 20000;
 	FGameplayTagContainer UnlockedTags;
 	TSet<FPrimaryAssetId> OwnedItems;
 	TMap<FName, int32> UpgradeLevels;
